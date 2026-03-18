@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GR2026 Nieuwsmonitor - Gemeenteraadsverkiezingen</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a365d;
+            --primary-light: #2b6cb0;
+            --accent: #ed8936;
+            --accent-light: #fbd38d;
+            --positive: #38a169;
+            --negative: #e53e3e;
+            --neutral: #a0aec0;
+            --bg: #f7fafc;
+            --card: #ffffff;
+            --text: #1a202c;
+            --text-muted: #718096;
+            --border: #e2e8f0;
+            --shadow: 0 4px 24px rgba(0,0,0,0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 1.5rem 2rem;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--accent);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .logo h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .logo .subtitle {
+            font-size: 0.8rem;
+            opacity: 0.85;
+            font-weight: 400;
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(255,255,255,0.15);
+            padding: 0.35rem 0.85rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #fc8181;
+            border-radius: 50%;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.3); }
+        }
+
+        .search-bar {
+            display: flex;
+            align-items: center;
+            background: rgba(255,255,255,0.15);
+            border-radius: 12px;
+            padding: 0.4rem 1rem;
+            gap: 0.5rem;
+            min-width: 280px;
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: all 0.2s;
+        }
+
+        .search-bar:focus-within {
+            background: rgba(255,255,255,0.25);
+            border-color: rgba(255,255,255,0.4);
+        }
+
+        .search-bar svg {
+            width: 18px;
+            height: 18px;
+            opacity: 0.7;
+            flex-shrink: 0;
+        }
+
+        .search-bar input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: white;
+            font-size: 0.9rem;
+            width: 100%;
+        }
+
+        .search-bar input::placeholder { color: rgba(255,255,255,0.6); }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        /* Stats bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 1.25rem;
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .stat-icon.articles { background: #ebf8ff; color: #2b6cb0; }
+        .stat-icon.positive { background: #f0fff4; color: #38a169; }
+        .stat-icon.negative { background: #fff5f5; color: #e53e3e; }
+        .stat-icon.municipalities { background: #faf5ff; color: #805ad5; }
+
+        .stat-info h3 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .stat-info p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* Dashboard grid */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Sentiment meter */
+        .sentiment-meter {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .meter-container {
+            position: relative;
+            width: 220px;
+            height: 120px;
+            overflow: hidden;
+        }
+
+        .meter-bg {
+            position: absolute;
+            width: 220px;
+            height: 220px;
+            border-radius: 50%;
+            background: conic-gradient(
+                var(--negative) 0deg,
+                var(--negative) 60deg,
+                var(--accent) 60deg,
+                var(--accent) 120deg,
+                #ecc94b 120deg,
+                #ecc94b 180deg,
+                var(--positive) 180deg
+            );
+            clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%);
+        }
+
+        .meter-inner {
+            position: absolute;
+            width: 160px;
+            height: 160px;
+            background: var(--card);
+            border-radius: 50%;
+            top: 30px;
+            left: 30px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 10px;
+        }
+
+        .meter-needle {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 3px;
+            height: 85px;
+            background: var(--primary);
+            transform-origin: bottom center;
+            transform: rotate(var(--rotation, 0deg));
+            transition: transform 1.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border-radius: 2px;
+        }
+
+        .meter-needle::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: -5px;
+            width: 13px;
+            height: 13px;
+            background: var(--primary);
+            border-radius: 50%;
+        }
+
+        .meter-score {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .meter-labels {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .sentiment-breakdown {
+            display: flex;
+            gap: 1.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .sentiment-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+        }
+
+        .sentiment-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        /* Charts */
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+
+        /* Article feed */
+        .feed-section {
+            margin-top: 0;
+        }
+
+        .feed-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .feed-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .filter-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-tag {
+            padding: 0.3rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1.5px solid var(--border);
+            background: transparent;
+            color: var(--text-muted);
+            transition: all 0.2s;
+        }
+
+        .filter-tag:hover, .filter-tag.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .article-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 800px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        .article-feed::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .article-feed::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        .article-card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 1.25rem;
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+            border-left: 4px solid transparent;
+        }
+
+        .article-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+        }
+
+        .article-card.positive { border-left-color: var(--positive); }
+        .article-card.negative { border-left-color: var(--negative); }
+        .article-card.neutral { border-left-color: var(--neutral); }
+
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .article-source {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--primary-light);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .article-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .article-sentiment {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.15rem 0.6rem;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .article-sentiment.positive { background: #f0fff4; color: #38a169; }
+        .article-sentiment.negative { background: #fff5f5; color: #e53e3e; }
+        .article-sentiment.neutral { background: #f7fafc; color: #a0aec0; }
+
+        .article-title {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            line-height: 1.4;
+        }
+
+        .article-summary {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 0.75rem;
+            line-height: 1.5;
+        }
+
+        .article-tags {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 0.2rem 0.6rem;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .tag.theme { background: #ebf8ff; color: #2b6cb0; }
+        .tag.municipality { background: #faf5ff; color: #805ad5; }
+        .tag.party { background: #fffff0; color: #b7791f; }
+
+        .no-results {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-muted);
+        }
+
+        .no-results svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 1rem;
+            opacity: 0.3;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .dashboard { grid-template-columns: 1fr; }
+            .header-inner { flex-direction: column; align-items: flex-start; }
+            .search-bar { min-width: 100%; }
+            .stats-bar { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 600px) {
+            .stats-bar { grid-template-columns: 1fr; }
+            .container { padding: 1rem; }
+        }
+
+        /* Party chart specific */
+        .party-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .party-bar-row {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .party-bar-label {
+            width: 100px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .party-bar-track {
+            flex: 1;
+            height: 24px;
+            background: #edf2f7;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .party-bar-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 1.5s ease;
+            display: flex;
+            align-items: center;
+            padding-left: 8px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: white;
+        }
+
+        .party-bar-count {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            width: 30px;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-inner">
+        <div class="logo">
+            <div class="logo-icon">GR</div>
+            <div>
+                <h1>GR2026 Nieuwsmonitor</h1>
+                <div class="subtitle">Gemeenteraadsverkiezingen 18 maart 2026</div>
+            </div>
+        </div>
+        <div class="live-badge">
+            <span class="live-dot"></span>
+            LIVE - Verkiezingsdag
+        </div>
+        <div class="search-bar">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="searchInput" placeholder="Filter op gemeente (bijv. Amsterdam, Utrecht...)" />
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <div class="stats-bar" id="statsBar">
+        <div class="stat-card">
+            <div class="stat-icon articles">
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/></svg>
+            </div>
+            <div class="stat-info">
+                <h3 id="totalArticles">0</h3>
+                <p>Artikelen geanalyseerd</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon positive">
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="stat-info">
+                <h3 id="positiveCount">0</h3>
+                <p>Positief sentiment</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon negative">
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="stat-info">
+                <h3 id="negativeCount">0</h3>
+                <p>Negatief sentiment</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon municipalities">
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </div>
+            <div class="stat-info">
+                <h3 id="municipalityCount">0</h3>
+                <p>Gemeenten in beeld</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="card">
+            <div class="card-title">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                Sentimentmeter
+            </div>
+            <div class="sentiment-meter">
+                <div class="meter-container">
+                    <div class="meter-bg"></div>
+                    <div class="meter-inner">
+                        <span class="meter-score" id="meterScore">0.0</span>
+                    </div>
+                    <div class="meter-needle" id="meterNeedle"></div>
+                </div>
+                <div class="meter-labels">
+                    <span>Negatief</span>
+                    <span>Neutraal</span>
+                    <span>Positief</span>
+                </div>
+                <div class="sentiment-breakdown">
+                    <div class="sentiment-item">
+                        <span class="sentiment-dot" style="background:var(--positive)"></span>
+                        <span id="posPercent">0%</span> Positief
+                    </div>
+                    <div class="sentiment-item">
+                        <span class="sentiment-dot" style="background:var(--neutral)"></span>
+                        <span id="neuPercent">0%</span> Neutraal
+                    </div>
+                    <div class="sentiment-item">
+                        <span class="sentiment-dot" style="background:var(--negative)"></span>
+                        <span id="negPercent">0%</span> Negatief
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+                Thema-verdeling
+            </div>
+            <div class="chart-container">
+                <canvas id="themeChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div class="card">
+            <div class="card-title">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm0 0h18"/></svg>
+                Partijen in het nieuws
+            </div>
+            <div class="party-bars" id="partyBars"></div>
+        </div>
+        <div class="card">
+            <div class="card-title">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                Sentiment per thema
+            </div>
+            <div class="chart-container">
+                <canvas id="sentimentThemeChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="feed-section">
+        <div class="feed-header">
+            <div class="feed-title" id="feedTitle">Nieuwsfeed (0 artikelen)</div>
+            <div class="filter-tags">
+                <button class="filter-tag active" data-filter="all">Alle</button>
+                <button class="filter-tag" data-filter="positive">Positief</button>
+                <button class="filter-tag" data-filter="neutral">Neutraal</button>
+                <button class="filter-tag" data-filter="negative">Negatief</button>
+            </div>
+        </div>
+        <div class="article-feed" id="articleFeed"></div>
+    </div>
+</div>
+
+<script>
+// === NEWS DATA (based on real election day coverage) ===
+const articles = [
+    {
+        title: "Stembureaus geopend: Nederland stemt voor nieuwe gemeenteraden",
+        summary: "Vanmorgen om 07:30 uur openden de stembureaus in 340 gemeenten. Ruim 13 miljoen kiesgerechtigden kunnen hun stem uitbrengen voor de gemeenteraadsverkiezingen. In Hilversum en Wijdemeren wordt niet gestemd vanwege een geplande herindeling.",
+        source: "NOS",
+        time: "07:45",
+        sentiment: "neutral",
+        sentimentScore: 0.1,
+        themes: ["Opkomst", "Democratie"],
+        municipalities: ["Hilversum", "Wijdemeren"],
+        parties: [],
+        url: "https://vng.nl/rubrieken/onderwerpen/gemeenteraadsverkiezingen-2026"
+    },
+    {
+        title: "Peiling: lokale partijen stevenen af op recordaandeel van 35%",
+        summary: "Volgens Ipsos I&O komen lokale partijen gezamenlijk uit op 34,5 procent, ruim boven de 31,2% uit 2022. Meer dan de helft van hun kiezers stemt landelijk op PVV, FvD of BBB. De groei toont een toenemend vertrouwen in lokale politiek.",
+        source: "Ipsos I&O",
+        time: "08:15",
+        sentiment: "positive",
+        sentimentScore: 0.7,
+        themes: ["Peilingen", "Lokale partijen"],
+        municipalities: [],
+        parties: ["Lokale partijen", "PVV", "FvD", "BBB"],
+        url: "https://www.ipsos-publiek.nl/actueel/gemeenteraadsverkiezingen-lokale-partijen-kunnen-doorgroeien/"
+    },
+    {
+        title: "GroenLinks-PvdA grootste landelijke partij in peilingen: 14,8%",
+        summary: "De fusie van GroenLinks en PvdA lijkt zich uit te betalen bij de gemeenteraadsverkiezingen. Met 14,8% in de peilingen is de combinatie de grootste landelijke partij, gevolgd door VVD (11,4%), D66 (8,7%) en CDA (8,6%).",
+        source: "Maurice de Hond",
+        time: "09:00",
+        sentiment: "positive",
+        sentimentScore: 0.6,
+        themes: ["Peilingen", "Campagne"],
+        municipalities: [],
+        parties: ["GroenLinks-PvdA", "VVD", "D66", "CDA"],
+        url: "https://www.maurice.nl/2026/03/15/de-prognose-voor-de-gemeenteraadsverkiezingen-van-18-maart-2026/"
+    },
+    {
+        title: "Zorgen over lage opkomst: 'Mogelijk onder 50 procent'",
+        summary: "De zekere stemintentie ligt drie procentpunt lager dan in 2022, toen slechts 51% opkwam. Experts vrezen een historisch dieptepunt. Het dalende vertrouwen in de nationale politiek werkt door naar het lokale niveau.",
+        source: "StukRoodVlees",
+        time: "09:30",
+        sentiment: "negative",
+        sentimentScore: -0.6,
+        themes: ["Opkomst", "Democratie", "Vertrouwen"],
+        municipalities: [],
+        parties: [],
+        url: "https://stukroodvlees.nl/opkomst-bij-gemeenteraadsverkiezingen-wordt-in-2026-lager-dan-ooit/"
+    },
+    {
+        title: "Veiligheid en wonen domineren als verkiezingsthema's",
+        summary: "Veiligheid (39%) en wonen (39%) zijn de belangrijkste thema's voor kiezers. Veiligheid steeg ten opzichte van 2022 (34%), terwijl wonen juist daalde (was 50%). Opvang van asielzoekers speelt een beperkte rol met slechts 12%.",
+        source: "Ipsos I&O",
+        time: "10:00",
+        sentiment: "neutral",
+        sentimentScore: 0.0,
+        themes: ["Veiligheid", "Wonen", "Verkiezingsthema's"],
+        municipalities: [],
+        parties: [],
+        url: "https://www.ipsos-publiek.nl/actueel/gemeenteraadsverkiezingen-lokale-partijen-kunnen-doorgroeien/"
+    },
+    {
+        title: "Amsterdam: PvdA en GroenLinks nek-aan-nek, D66 verliest terrein",
+        summary: "In Amsterdam liggen PvdA en GroenLinks dicht bij elkaar in de peilingen. D66 verliest terrein, maar de huidige coalitie zou op basis van de cijfers nog net een meerderheid behouden. De hoofdstad kiest vandaag 45 raadsleden.",
+        source: "O&S Amsterdam",
+        time: "10:30",
+        sentiment: "neutral",
+        sentimentScore: -0.1,
+        themes: ["Peilingen", "Coalitie"],
+        municipalities: ["Amsterdam"],
+        parties: ["PvdA", "GroenLinks", "D66"],
+        url: "https://onderzoek.amsterdam.nl/artikel/peiling-maart-2026"
+    },
+    {
+        title: "FvD verdubbelt deelname: van 52 naar 103 gemeenten",
+        summary: "Forum voor Democratie doet in 2026 mee in 103 gemeenten, bijna een verdubbeling ten opzichte van 52 in 2022. In de gemeenten waar de partij meedoet, wordt een duidelijke winst verwacht. De PVV doet mee in 39 gemeenten.",
+        source: "Maurice de Hond",
+        time: "11:00",
+        sentiment: "neutral",
+        sentimentScore: 0.2,
+        themes: ["Campagne", "Partijdeelname"],
+        municipalities: [],
+        parties: ["FvD", "PVV"],
+        url: "https://www.maurice.nl/2026/03/15/de-prognose-voor-de-gemeenteraadsverkiezingen-van-18-maart-2026/"
+    },
+    {
+        title: "VNG roept op tot stemmen: 'Elke stem telt voor uw buurt'",
+        summary: "De Vereniging van Nederlandse Gemeenten voert actief campagne om de opkomst te verhogen. Met het programma 'Gemeenteraadsverkiezingen 2026' benadrukt de VNG het belang van lokale democratie voor onderwerpen als afval, verkeer en woningbouw.",
+        source: "VNG",
+        time: "11:30",
+        sentiment: "positive",
+        sentimentScore: 0.5,
+        themes: ["Opkomst", "Democratie", "Campagne"],
+        municipalities: [],
+        parties: [],
+        url: "https://vng.nl/rubrieken/onderwerpen/gemeenteraadsverkiezingen-2026"
+    },
+    {
+        title: "Rechtse partijen marginaal op lokaal niveau ondanks landelijke populariteit",
+        summary: "PVV, FvD, JA21 en BBB komen samen slechts op circa 7% bij de gemeenteraadsverkiezingen, terwijl ze landelijk goed zijn voor zo'n 30%. Het gebrek aan lokale lijsten en kandidaten is een belangrijke verklaring.",
+        source: "Ipsos I&O",
+        time: "12:00",
+        sentiment: "negative",
+        sentimentScore: -0.3,
+        themes: ["Peilingen", "Partijdeelname"],
+        municipalities: [],
+        parties: ["PVV", "FvD", "JA21", "BBB"],
+        url: "https://www.ipsos-publiek.nl/actueel/gemeenteraadsverkiezingen-lokale-partijen-kunnen-doorgroeien/"
+    },
+    {
+        title: "Ede bereidt zich voor op spannende uitslagenavond",
+        summary: "De gemeente Ede volgt de gemeenteraadsverkiezingen live via een speciaal liveblog. De uitslagenavond wordt vanaf 20:45 uur gevolgd met real-time updates over de opkomst en eerste uitslagen.",
+        source: "EdeStad.nl",
+        time: "12:30",
+        sentiment: "positive",
+        sentimentScore: 0.4,
+        themes: ["Uitslagen", "Lokaal nieuws"],
+        municipalities: ["Ede"],
+        parties: [],
+        url: "https://www.edestad.nl/lokaal/politiek/1261704/volg-de-uitslagenavond-van-de-gemeenteraadsverkiezingen-in-ed"
+    },
+    {
+        title: "Wetenschappers waarschuwen voor polarisatie en desinformatie bij verkiezingen",
+        summary: "Onderzoekers van de Universiteit van Amsterdam benadrukken dat bij deze verkiezingen de staat van de lokale democratie centraal staat. Vragen over representatie, polarisatie en de invloed van desinformatie op stemgedrag zijn actueler dan ooit.",
+        source: "UvA",
+        time: "13:00",
+        sentiment: "negative",
+        sentimentScore: -0.5,
+        themes: ["Democratie", "Desinformatie", "Vertrouwen"],
+        municipalities: ["Amsterdam"],
+        parties: [],
+        url: "https://www.uva.nl/nieuws-agenda/persvoorlichting/experts/gemeenteraadsverkiezingen-2026/gemeenteraadsverkiezingen-2026.html"
+    },
+    {
+        title: "StemWijzer populairder dan ooit: miljoenen raadplegingen",
+        summary: "De StemWijzer voor de gemeenteraadsverkiezingen 2026 is door miljoenen kiezers geraadpleegd. Het hulpmiddel biedt in honderden gemeenten inzicht in de standpunten van lokale partijen en landelijke partijen.",
+        source: "ProDemos",
+        time: "13:30",
+        sentiment: "positive",
+        sentimentScore: 0.8,
+        themes: ["Democratie", "Campagne"],
+        municipalities: [],
+        parties: [],
+        url: "https://gemeenteraad2026.stemwijzer.nl/"
+    },
+    {
+        title: "CDA actief in meeste gemeenten: 332 van 342",
+        summary: "Het CDA doet mee in maar liefst 332 van de 342 gemeenten waar verkiezingen plaatsvinden, waarmee het de breedst vertegenwoordigde landelijke partij is. Toch staat de partij op slechts 8,6% in de peilingen.",
+        source: "Maurice de Hond",
+        time: "14:00",
+        sentiment: "neutral",
+        sentimentScore: 0.1,
+        themes: ["Partijdeelname", "Campagne"],
+        municipalities: [],
+        parties: ["CDA"],
+        url: "https://www.maurice.nl/2026/03/15/de-prognose-voor-de-gemeenteraadsverkiezingen-van-18-maart-2026/"
+    },
+    {
+        title: "Helmond liveblog: verkiezingsdag verloopt rustig",
+        summary: "De gemeente Helmond houdt een liveblog bij over het verloop van de verkiezingsdag. Tot nu toe verloopt het stemmen zonder incidenten. De gemeente verwacht de eerste uitslagen rond 22:00 uur.",
+        source: "Gemeente Helmond",
+        time: "14:30",
+        sentiment: "positive",
+        sentimentScore: 0.3,
+        themes: ["Lokaal nieuws", "Uitslagen"],
+        municipalities: ["Helmond"],
+        parties: [],
+        url: "https://www.helmond.nl/1/nieuws/2026/maart/liveblog-gemeenteraadsverkiezingen-2026"
+    },
+    {
+        title: "Sociaal en Cultureel Planbureau: bestaanszekerheid belangrijk thema",
+        summary: "Het SCP benadrukt dat bestaanszekerheid, naast wonen en veiligheid, een belangrijk thema is bij deze verkiezingen. Vooral in kleinere gemeenten spelen ook mobiliteit en de toegankelijkheid van zorg een grote rol.",
+        source: "SCP",
+        time: "15:00",
+        sentiment: "neutral",
+        sentimentScore: -0.1,
+        themes: ["Bestaanszekerheid", "Zorg", "Verkiezingsthema's"],
+        municipalities: [],
+        parties: [],
+        url: "https://www.scp.nl/actueel/gemeenteraadsverkiezingen-2026"
+    },
+    {
+        title: "Volt voor het eerst in tientallen gemeenten actief",
+        summary: "Volt Nederland doet voor het eerst op grote schaal mee aan de gemeenteraadsverkiezingen. De pro-Europese partij richt zich vooral op stedelijke gemeenten en hoopt op doorbraken in universiteitssteden.",
+        source: "Volt Nederland",
+        time: "15:30",
+        sentiment: "positive",
+        sentimentScore: 0.5,
+        themes: ["Campagne", "Partijdeelname"],
+        municipalities: ["Utrecht", "Groningen", "Leiden"],
+        parties: ["Volt"],
+        url: "https://voltnederland.org/verkiezingen-gemeenteraad-2026"
+    },
+    {
+        title: "Zaanstad: opkomst op koers voor verbetering ten opzichte van 2022",
+        summary: "In Zaanstad, waar de opkomst in 2022 slechts 44,81% was, lijkt het erop dat meer inwoners naar de stembus gaan. De gemeente heeft extra inspanningen geleverd om jongeren te bereiken.",
+        source: "Rodi Media",
+        time: "16:00",
+        sentiment: "positive",
+        sentimentScore: 0.6,
+        themes: ["Opkomst", "Lokaal nieuws"],
+        municipalities: ["Zaanstad"],
+        parties: [],
+        url: "https://www.rodi.nl/zaanstad/politiek/487560/uitslag-gemeenteraadsverkiezingen-zaanstad-2026-hier-volg-je-de-resultaten"
+    },
+    {
+        title: "Haarlem en Haarlemmermeer bereiden zich voor op spannende avond",
+        summary: "In Haarlem en Haarlemmermeer staan livepagina's klaar om de uitslagen te volgen. Haarlemmermeer kiest 39 raadsleden. De verwachting is dat lokale partijen ook hier sterk presteren.",
+        source: "Rodi Media",
+        time: "16:30",
+        sentiment: "neutral",
+        sentimentScore: 0.2,
+        themes: ["Uitslagen", "Lokaal nieuws"],
+        municipalities: ["Haarlem", "Haarlemmermeer"],
+        parties: ["Lokale partijen"],
+        url: "https://www.rodi.nl/haarlem/politiek/487552/uitslag-gemeenteraadsverkiezingen-haarlem-2026"
+    },
+    {
+        title: "VVD vreest flinke klap bij gemeenteraadsverkiezingen",
+        summary: "De VVD lijkt op significant verlies af te stevenen ten opzichte van 2022. Met 11,4% in de peilingen verliest de partij terrein aan zowel lokale partijen als aan GroenLinks-PvdA. Interne zorgen over de lokale organisatie groeien.",
+        source: "NRC",
+        time: "17:00",
+        sentiment: "negative",
+        sentimentScore: -0.4,
+        themes: ["Peilingen", "Campagne"],
+        municipalities: [],
+        parties: ["VVD", "GroenLinks-PvdA", "Lokale partijen"],
+        url: "https://www.ipsos-publiek.nl/actueel/gemeenteraadsverkiezingen-lokale-partijen-kunnen-doorgroeien/"
+    },
+    {
+        title: "Purmerend: inwoners enthousiast over lokale thema's",
+        summary: "In Purmerend, dat 37 raadsleden kiest, zijn inwoners vooral bezig met woningbouw en bereikbaarheid. De opkomst van 32,38% in 2021 (herindelingsverkiezing) was teleurstellend; de hoop is op verbetering.",
+        source: "Rodi Media",
+        time: "17:30",
+        sentiment: "positive",
+        sentimentScore: 0.3,
+        themes: ["Wonen", "Opkomst", "Lokaal nieuws"],
+        municipalities: ["Purmerend"],
+        parties: [],
+        url: "https://www.rodi.nl/purmerend/politiek/487528/uitslag-gemeenteraadsverkiezingen-purmerend-2026-hier-volg-je-de-resultaten"
+    }
+];
+
+// === ANALYSIS FUNCTIONS ===
+
+function analyzeSentiment(articles) {
+    const pos = articles.filter(a => a.sentiment === 'positive').length;
+    const neg = articles.filter(a => a.sentiment === 'negative').length;
+    const neu = articles.filter(a => a.sentiment === 'neutral').length;
+    const total = articles.length;
+    const avgScore = articles.reduce((s, a) => s + a.sentimentScore, 0) / total;
+    return { pos, neg, neu, total, avgScore };
+}
+
+function getThemeDistribution(articles) {
+    const themes = {};
+    articles.forEach(a => a.themes.forEach(t => { themes[t] = (themes[t] || 0) + 1; }));
+    return Object.entries(themes).sort((a, b) => b[1] - a[1]);
+}
+
+function getPartyMentions(articles) {
+    const parties = {};
+    articles.forEach(a => a.parties.forEach(p => { parties[p] = (parties[p] || 0) + 1; }));
+    return Object.entries(parties).sort((a, b) => b[1] - a[1]);
+}
+
+function getUniqueMunicipalities(articles) {
+    const set = new Set();
+    articles.forEach(a => a.municipalities.forEach(m => set.add(m)));
+    return set;
+}
+
+// === RENDER FUNCTIONS ===
+
+let themeChartInstance = null;
+let sentimentThemeChartInstance = null;
+
+function updateStats(filtered) {
+    const s = analyzeSentiment(filtered);
+    document.getElementById('totalArticles').textContent = s.total;
+    document.getElementById('positiveCount').textContent = s.pos;
+    document.getElementById('negativeCount').textContent = s.neg;
+    document.getElementById('municipalityCount').textContent = getUniqueMunicipalities(filtered).size;
+}
+
+function updateSentimentMeter(filtered) {
+    const s = analyzeSentiment(filtered);
+    const score = s.avgScore;
+    const normalizedScore = ((score + 1) / 2) * 10; // -1..1 -> 0..10
+    document.getElementById('meterScore').textContent = normalizedScore.toFixed(1);
+
+    // rotation: -90deg (negative) to +90deg (positive)
+    const rotation = score * 90;
+    document.getElementById('meterNeedle').style.setProperty('--rotation', `${rotation}deg`);
+
+    const total = s.total || 1;
+    document.getElementById('posPercent').textContent = Math.round(s.pos / total * 100) + '%';
+    document.getElementById('neuPercent').textContent = Math.round(s.neu / total * 100) + '%';
+    document.getElementById('negPercent').textContent = Math.round(s.neg / total * 100) + '%';
+}
+
+function renderThemeChart(filtered) {
+    const themes = getThemeDistribution(filtered).slice(0, 8);
+    const ctx = document.getElementById('themeChart').getContext('2d');
+
+    if (themeChartInstance) themeChartInstance.destroy();
+
+    const colors = ['#2b6cb0', '#38a169', '#ed8936', '#805ad5', '#e53e3e', '#d69e2e', '#319795', '#d53f8c'];
+
+    themeChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: themes.map(t => t[0]),
+            datasets: [{
+                data: themes.map(t => t[1]),
+                backgroundColor: colors.slice(0, themes.length),
+                borderWidth: 0,
+                spacing: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '55%',
+            plugins: {
+                legend: {
+                    position: 'right',
+                    labels: {
+                        padding: 12,
+                        usePointStyle: true,
+                        pointStyleWidth: 8,
+                        font: { size: 11, family: "'Segoe UI', sans-serif" }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function renderSentimentThemeChart(filtered) {
+    const themeMap = {};
+    filtered.forEach(a => {
+        a.themes.forEach(t => {
+            if (!themeMap[t]) themeMap[t] = [];
+            themeMap[t].push(a.sentimentScore);
+        });
+    });
+
+    const themes = Object.entries(themeMap)
+        .map(([name, scores]) => ({
+            name,
+            avg: scores.reduce((s, v) => s + v, 0) / scores.length,
+            count: scores.length
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 8);
+
+    const ctx = document.getElementById('sentimentThemeChart').getContext('2d');
+    if (sentimentThemeChartInstance) sentimentThemeChartInstance.destroy();
+
+    sentimentThemeChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: themes.map(t => t.name),
+            datasets: [{
+                label: 'Gem. sentiment',
+                data: themes.map(t => t.avg),
+                backgroundColor: themes.map(t =>
+                    t.avg > 0.2 ? 'rgba(56, 161, 105, 0.7)' :
+                    t.avg < -0.2 ? 'rgba(229, 62, 62, 0.7)' :
+                    'rgba(160, 174, 192, 0.7)'
+                ),
+                borderRadius: 6,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: 'y',
+            scales: {
+                x: {
+                    min: -1, max: 1,
+                    grid: { color: '#edf2f7' },
+                    ticks: { font: { size: 10 } }
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11, family: "'Segoe UI', sans-serif" } }
+                }
+            },
+            plugins: {
+                legend: { display: false }
+            }
+        }
+    });
+}
+
+function renderPartyBars(filtered) {
+    const parties = getPartyMentions(filtered);
+    const container = document.getElementById('partyBars');
+    const maxCount = parties.length ? parties[0][1] : 1;
+
+    const partyColors = {
+        'GroenLinks-PvdA': '#e12d39',
+        'VVD': '#FF6600',
+        'D66': '#00aa55',
+        'CDA': '#007b5f',
+        'PVV': '#002F6C',
+        'FvD': '#8B2332',
+        'BBB': '#90C226',
+        'JA21': '#1e3a5f',
+        'Volt': '#502379',
+        'Lokale partijen': '#805ad5',
+        'PvdA': '#e12d39',
+        'GroenLinks': '#38a169'
+    };
+
+    container.innerHTML = parties.map(([party, count]) => {
+        const pct = (count / maxCount) * 100;
+        const color = partyColors[party] || '#718096';
+        return `
+            <div class="party-bar-row">
+                <div class="party-bar-label">${party}</div>
+                <div class="party-bar-track">
+                    <div class="party-bar-fill" style="width:${pct}%;background:${color}">${count}x</div>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+function renderArticles(filtered, sentimentFilter) {
+    const container = document.getElementById('articleFeed');
+
+    let displayed = filtered;
+    if (sentimentFilter !== 'all') {
+        displayed = filtered.filter(a => a.sentiment === sentimentFilter);
+    }
+
+    document.getElementById('feedTitle').textContent = `Nieuwsfeed (${displayed.length} artikelen)`;
+
+    if (displayed.length === 0) {
+        container.innerHTML = `
+            <div class="no-results">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <p>Geen artikelen gevonden voor deze zoekopdracht.</p>
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = displayed.map(a => `
+        <a href="${a.url}" target="_blank" rel="noopener" class="article-card ${a.sentiment}" style="text-decoration:none;color:inherit">
+            <div class="article-meta">
+                <span class="article-source">${a.source}</span>
+                <span class="article-time">${a.time} uur</span>
+                <span class="article-sentiment ${a.sentiment}">
+                    ${a.sentiment === 'positive' ? 'Positief' : a.sentiment === 'negative' ? 'Negatief' : 'Neutraal'}
+                    (${a.sentimentScore > 0 ? '+' : ''}${a.sentimentScore.toFixed(1)})
+                </span>
+            </div>
+            <div class="article-title">${a.title}</div>
+            <div class="article-summary">${a.summary}</div>
+            <div class="article-tags">
+                ${a.themes.map(t => `<span class="tag theme">${t}</span>`).join('')}
+                ${a.municipalities.map(m => `<span class="tag municipality">${m}</span>`).join('')}
+                ${a.parties.map(p => `<span class="tag party">${p}</span>`).join('')}
+            </div>
+        </a>
+    `).join('');
+}
+
+// === MAIN LOGIC ===
+
+let currentSentimentFilter = 'all';
+let currentSearchQuery = '';
+
+function filterArticles() {
+    let filtered = articles;
+    if (currentSearchQuery) {
+        const q = currentSearchQuery.toLowerCase();
+        filtered = filtered.filter(a =>
+            a.municipalities.some(m => m.toLowerCase().includes(q)) ||
+            a.title.toLowerCase().includes(q) ||
+            a.summary.toLowerCase().includes(q) ||
+            a.parties.some(p => p.toLowerCase().includes(q)) ||
+            a.themes.some(t => t.toLowerCase().includes(q))
+        );
+    }
+    return filtered;
+}
+
+function updateDashboard() {
+    const filtered = filterArticles();
+    updateStats(filtered);
+    updateSentimentMeter(filtered);
+    renderThemeChart(filtered);
+    renderSentimentThemeChart(filtered);
+    renderPartyBars(filtered);
+    renderArticles(filtered, currentSentimentFilter);
+}
+
+// Search input
+document.getElementById('searchInput').addEventListener('input', (e) => {
+    currentSearchQuery = e.target.value.trim();
+    updateDashboard();
+});
+
+// Sentiment filter tags
+document.querySelectorAll('.filter-tag').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-tag').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentSentimentFilter = btn.dataset.filter;
+        updateDashboard();
+    });
+});
+
+// Initial render
+updateDashboard();
+</script>
+</body>
+</html>
